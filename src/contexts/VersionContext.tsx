@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 
-export type AppVersion = 1 | 2  // 1 = TOEIC~600, 2 = TOEIC~730
+export type AppVersion = 1 | 2 | 3  // 1 = TOEIC~600, 2 = TOEIC~730, 3 = TOEIC~860
 
 interface VersionContextValue {
   version: AppVersion
@@ -15,7 +15,7 @@ const VersionContext = createContext<VersionContextValue>({
 export function VersionProvider({ children }: { children: ReactNode }) {
   const [version, setVersionState] = useState<AppVersion>(() => {
     const saved = localStorage.getItem('ereader_version')
-    return saved === '2' ? 2 : 1
+    return saved === '3' ? 3 : saved === '2' ? 2 : 1
   })
 
   const setVersion = (v: AppVersion) => {

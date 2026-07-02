@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import type { ParsedToken } from './types'
 import { WordsProvider, useWords } from './contexts/WordsContext'
 import { VersionProvider, useVersion } from './contexts/VersionContext'
@@ -11,7 +11,7 @@ import PwaUpdatePrompt from './components/PwaUpdatePrompt'
 import AuthButton from './components/AuthButton'
 import VersionSelector from './components/VersionSelector'
 import { getNextText, type ReadingText } from './data/texts'
-import { dictionary } from './data/dictionary'
+import { getDictionary, getCachedDictionary } from './data/dictionaryLoader'
 import { tokenize } from './utils/tokenizer'
 
 export type Tab = 'reading' | 'flashcard' | 'wordlist'
@@ -25,33 +25,29 @@ function AppInner() {
 
   const { seenBaseforms, words, user, syncStatus, signOut } = useWords()
   const { version } = useVersion()
-  const targetLevel = version as 1 | 2
+
+  // レベル変更時に辞書をプリフェッチ
+  useEffect(() => { getDictionary(version) }, [version])
 
   const targetWords = useMemo((): Set<string> => {
+    const dict = getCachedDictionary(version)
     const masteredSet = new Set(words.filter(w => w.status === 'MASTERED').map(w => w.baseForm))
     const targets = new Set<string>()
-    for (const [key, entry] of Object.entries(dictionary)) {
-      if (entry.toeicLevel !== targetLevel) continue
+    for (const [key, entry] of Object.entries(dict)) {
+      if (entry.toeicLevel !== version) continue
       if (!seenBaseforms.has(key) || !masteredSet.has(key)) targets.add(key)
     }
     return targets
-  }, [words, seenBaseforms, targetLevel])
+  }, [words, seenBaseforms, version])
 
   const handleStartReading = (t: ParsedToken[], text: string) => {
-    setTokens(t)
-    setFullText(text)
+    setTokens(t); setFullText(text)
   }
-
-  const handleBack = () => {
-    setTokens([])
-    setFullText('')
-  }
-
+  const handleBack = () => { setTokens([]); setFullText('') }
   const handleNext = () => {
     const next = getNextText(selectedTopic, targetWords)
     setCurrent(next)
-    const t = tokenize(next.english)
-    setTokens(t)
+    setTokens(tokenize(next.english))
     setFullText(next.english)
   }
 
@@ -60,11 +56,7 @@ function AppInner() {
       <header className="flex items-center justify-between px-4 py-2 border-b border-white/5 shrink-0">
         <span className="text-sm font-bold text-en-blue tracking-wide">E-Reader</span>
         <VersionSelector />
-        <AuthButton
-          user={user}
-          syncStatus={syncStatus}
-          onSignOut={signOut}
-        />
+        <AuthButton user={user} syncStatus={syncStatus} onSignOut={signOut} />
       </header>
       <main className="flex-1 overflow-y-auto pb-16">
         {activeTab === 'reading' && (
@@ -72,7 +64,7 @@ function AppInner() {
             ? <InputScreen
                 selectedTopic={selectedTopic}
                 current={current}
-                onTopicChange={(topic) => {
+                onTopicChange={topic => {
                   setSelectedTopic(topic)
                   setCurrent(getNextText(topic, targetWords))
                 }}

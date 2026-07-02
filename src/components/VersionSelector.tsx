@@ -3,6 +3,7 @@ import { useVersion, type AppVersion } from '../contexts/VersionContext'
 const OPTIONS: { value: AppVersion; label: string }[] = [
   { value: 1, label: 'TOEIC ~600' },
   { value: 2, label: 'TOEIC ~730' },
+  { value: 3, label: 'TOEIC ~860' },
 ]
 
 export default function VersionSelector() {

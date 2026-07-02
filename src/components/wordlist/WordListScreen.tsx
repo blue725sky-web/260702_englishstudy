@@ -1,16 +1,11 @@
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { Trash2, Search, X, Download, Layers, Upload, RotateCcw } from 'lucide-react'
 import { useWords } from '../../contexts/WordsContext'
 import { useVersion } from '../../contexts/VersionContext'
-import { dictionary } from '../../data/dictionary'
+import { getDictionary } from '../../data/dictionaryLoader'
 import { GRADUATE_SWIPES, GRADUATE_DAYS } from '../../constants'
 import { exportData, importData } from '../../data/storage'
 import type { WordEntry } from '../../types'
-
-const TOEIC_DICT_TOTALS: Record<number, number> = {
-  1: Object.values(dictionary).filter(e => e.toeicLevel === 1).length,
-  2: Object.values(dictionary).filter(e => e.toeicLevel === 2).length,
-}
 
 interface Props {
   onGoToFlashcard: () => void
@@ -21,7 +16,14 @@ type MainTab = 'active' | 'all'
 export default function WordListScreen({ onGoToFlashcard }: Props) {
   const { words, updateStatus, deleteWord, seenBaseforms } = useWords()
   const { version } = useVersion()
+  const [dictTotal, setDictTotal] = useState(0)
   const [mainTab, setMainTab]   = useState<MainTab>('active')
+
+  useEffect(() => {
+    getDictionary(version).then(dict => {
+      setDictTotal(Object.values(dict).filter(e => e.toeicLevel === version).length)
+    })
+  }, [version])
   const [query, setQuery]       = useState('')
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
   const [restoreMsg, setRestoreMsg]       = useState<string | null>(null)
@@ -126,6 +128,7 @@ export default function WordListScreen({ onGoToFlashcard }: Props) {
           mastered={masteredWords}
           seenBaseforms={seenBaseforms}
           version={version}
+          dictTotal={dictTotal}
           onGoToFlashcard={onGoToFlashcard}
           onDelete={handleDelete}
           pendingDelete={pendingDelete}
@@ -162,33 +165,30 @@ export default function WordListScreen({ onGoToFlashcard }: Props) {
   )
 }
 
-function ActivePanel({ words, allActive, mastered, seenBaseforms, version, onGoToFlashcard, onDelete, pendingDelete, onBlurDelete }: {
+function ActivePanel({ words, allActive, mastered, seenBaseforms, version, dictTotal, onGoToFlashcard, onDelete, pendingDelete, onBlurDelete }: {
   words: WordEntry[]
   allActive: WordEntry[]
   mastered: WordEntry[]
   seenBaseforms: Set<string>
   version: number
+  dictTotal: number
   onGoToFlashcard: () => void
   onDelete: (id: string) => void
   pendingDelete: string | null
   onBlurDelete: () => void
 }) {
   const registeredBaseforms = new Set([...allActive, ...mastered].map(w => w.baseForm))
-  const targetLevel = version as 1 | 2
 
-  const tMastered  = mastered.filter(w => w.toeicLevel === targetLevel).length
-  const tActive    = allActive.filter(w => w.toeicLevel === targetLevel).length
-  const tSeenOnly  = [...seenBaseforms].filter(bf => {
-    const entry = dictionary[bf]
-    return entry?.toeicLevel === targetLevel && !registeredBaseforms.has(bf)
-  }).length
-  const total       = TOEIC_DICT_TOTALS[targetLevel] ?? 0
+  const tMastered  = mastered.filter(w => w.toeicLevel === version).length
+  const tActive    = allActive.filter(w => w.toeicLevel === version).length
+  const tSeenOnly  = [...seenBaseforms].filter(bf => !registeredBaseforms.has(bf)).length
+  const total       = dictTotal
   const pctMastered = total > 0 ? (tMastered / total * 100) : 0
   const pctActive   = total > 0 ? (tActive   / total * 100) : 0
   const pctSeenOnly = total > 0 ? (tSeenOnly  / total * 100) : 0
   const nearGrad    = allActive.filter(w => (w.rightSwipeCount ?? 0) >= GRADUATE_SWIPES).length
 
-  const levelLabel = version === 1 ? 'TOEIC ~600' : 'TOEIC ~730'
+  const levelLabel = version === 1 ? 'TOEIC ~600' : version === 2 ? 'TOEIC ~730' : 'TOEIC ~860'
 
   return (
     <div className="flex-1 overflow-y-auto">

@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight } from 'lucide-react'
 import type { ParsedToken, WordStatus } from '../../types'
 import { useWords } from '../../contexts/WordsContext'
 import { useVersion } from '../../contexts/VersionContext'
-import { dictionary } from '../../data/dictionary'
+import { getDictionary, lookupWord } from '../../data/dictionaryLoader'
 import { extractContext, getPossibleBaseForms } from '../../utils/tokenizer'
 import WordBottomSheet, { type WordDetail } from './WordBottomSheet'
 import { API_BASE } from '../../utils/apiBase'
@@ -20,30 +20,35 @@ export default function ReadingScreen({ tokens, fullText, onBack, onNext }: Prop
   const { version } = useVersion()
   const [detail, setDetail] = useState<WordDetail | null>(null)
   const [loading, setLoading] = useState(false)
+  const [dictReady, setDictReady] = useState(false)
 
+  // 辞書を事前ロード
   useEffect(() => {
+    setDictReady(false)
+    getDictionary(version).then(() => setDictReady(true))
+  }, [version])
+
+  // テキスト表示時に含まれるターゲット語を記録
+  useEffect(() => {
+    if (!dictReady) return
     const seen: string[] = []
     for (const token of tokens) {
       if (!token.isWord) continue
-      const candidates = getPossibleBaseForms(token.text)
-      for (const c of candidates) {
-        const entry = dictionary[c]
-        if (entry && entry.toeicLevel === version) {
-          seen.push(entry.baseForm)
-          break
-        }
-      }
+      const entry = lookupWord(version, getPossibleBaseForms(token.text))
+      if (entry) seen.push(entry.baseForm)
     }
     if (seen.length > 0) recordSeenWords(seen)
-  }, [tokens, recordSeenWords, version])
+  }, [tokens, dictReady, recordSeenWords, version])
 
   const handleTokenTap = useCallback(async (token: ParsedToken) => {
     setDetail(null)
     setLoading(true)
-
     await new Promise(r => setTimeout(r, 30))
 
-    const existingWord = words.find(w => w.baseForm === token.baseForm || w.baseForm === token.text.toLowerCase())
+    // 既登録チェック
+    const existingWord = words.find(w =>
+      w.baseForm === token.baseForm || w.baseForm === token.text.toLowerCase()
+    )
     if (existingWord) {
       setDetail({
         token,
@@ -59,8 +64,20 @@ export default function ReadingScreen({ tokens, fullText, onBack, onNext }: Prop
       return
     }
 
+    // 辞書検索
     const candidates = getPossibleBaseForms(token.text)
-    let entry = candidates.map(c => dictionary[c]).find(Boolean)
+    const dict = await getDictionary(version)
+    let entry = candidates.map(c => dict[c]).find(Boolean)
+
+    // 他レベルも検索
+    if (!entry) {
+      for (const lv of [1, 2, 3].filter(l => l !== version)) {
+        const d = await getDictionary(lv)
+        entry = candidates.map(c => d[c]).find(Boolean)
+        if (entry) break
+      }
+    }
+
     if (entry) {
       setDetail({
         token,
@@ -76,6 +93,7 @@ export default function ReadingScreen({ tokens, fullText, onBack, onNext }: Prop
       return
     }
 
+    // AI翻訳
     const context = extractContext(fullText, token.text)
     try {
       const res = await fetch(`${API_BASE}/api/translate-word`, {
@@ -107,7 +125,7 @@ export default function ReadingScreen({ tokens, fullText, onBack, onNext }: Prop
       })
     }
     setLoading(false)
-  }, [words, fullText])
+  }, [words, fullText, version])
 
   const handleSave = useCallback(() => {
     if (!detail) return
@@ -135,6 +153,9 @@ export default function ReadingScreen({ tokens, fullText, onBack, onNext }: Prop
           <ArrowLeft size={22} />
         </button>
         <span className="font-semibold text-white">Reading</span>
+        {!dictReady && (
+          <span className="text-xs text-gray-500 animate-pulse ml-2">辞書読み込み中…</span>
+        )}
         <div className="ml-auto flex items-center gap-3">
           <div className="flex gap-3 text-xs">
             <span className="flex items-center gap-1">
