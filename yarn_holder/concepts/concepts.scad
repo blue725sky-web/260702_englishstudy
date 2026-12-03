@@ -14,7 +14,7 @@ CHEEK = scheme == "mix" ? [1,0.45,0.6,1] : ACC;
 pole_d = 12; cap_z = 118;
 
 module pole() color(MAIN) cylinder(d=pole_d, h=cap_z + 4);
-module yarn() color([0.95,0.93,0.88,0.9]) translate([0,0,8]) difference() {
+module yarn() color([0.93,0.80,0.55,0.95]) translate([0,0,8]) difference() {
     translate([0,0,42]) scale([1,1,1.1]) sphere(r=36);
     cylinder(d=pole_d+1, h=200, center=true);
 }
