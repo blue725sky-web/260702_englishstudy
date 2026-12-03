@@ -6,8 +6,10 @@ $fn = 64;
 BLUE = [0.25, 0.65, 1.0, 0.55];
 PINK = [0.97, 0.62, 0.78, 1.0];
 EYE  = [0.08, 0.15, 0.35, 1.0];
-MAIN = scheme == "blue" ? BLUE : PINK;
+MAIN = scheme == "blue" ? BLUE : PINK;  // mix も本体はピンク
 ACC  = scheme == "blue" ? PINK : BLUE;
+SPRAY = scheme == "mix" ? BLUE : MAIN;   // mix = ピンクのくじら＋水色のしぶき
+CHEEK = scheme == "mix" ? [1,0.45,0.6,1] : ACC;
 
 pole_d = 12; cap_z = 118;
 
@@ -94,22 +96,22 @@ module whale() {
     // 目とほっぺ（体の前側）
     color(EYE) for (s=[-1,1]) translate([30, s*0, 0]) rotate(s*0) translate([0,0,0]);
     color(EYE) translate([36, -38, 10]) sphere(d=5);
-    color(ACC) translate([46, -30, 6]) scale([1,0.4,0.6]) sphere(r=5);
+    color(CHEEK) translate([46, -30, 6]) scale([1,0.4,0.6]) sphere(r=5);
     color(EYE) translate([36, 38, 10]) sphere(d=5);
-    color(ACC) translate([46, 30, 6]) scale([1,0.4,0.6]) sphere(r=5);
+    color(CHEEK) translate([46, 30, 6]) scale([1,0.4,0.6]) sphere(r=5);
     // おなかの線
-    color(ACC) for (z=[4,8]) translate([0,0,z]) scale([1.15,1,1]) rotate_extrude() translate([46.3,0]) circle(r=0.9);
+    color(scheme=="mix" ? [1,1,1,1] : ACC) for (z=[4,8]) translate([0,0,z]) scale([1.15,1,1]) rotate_extrude() translate([46.3,0]) circle(r=0.9);
     pole();
     // かさ：潮吹き
     translate([0,0,cap_z]) {
-        color(MAIN) {
+        color(SPRAY) {
             for (a=[0:40:359]) rotate(a) hull() { translate([0,0,10]) sphere(r=7); translate([40,0,-6]) sphere(r=7); }
             translate([0,0,10]) sphere(r=10);
         }
-        color(ACC) for (a=[20:40:359]) rotate(a) translate([44,0,-14]) { sphere(r=3.5); cylinder(r1=3.3, r2=0, h=6); }
-        color(ACC) translate([0,0,24]) sphere(r=5);
+        color(SPRAY) for (a=[20:40:359]) rotate(a) translate([44,0,-14]) { sphere(r=3.5); cylinder(r1=3.3, r2=0, h=6); }
+        color(SPRAY) translate([0,0,24]) sphere(r=5);
     }
-    loop(cap_z + 33);
+    color(SPRAY) translate([0,0,cap_z+33]) rotate([90,0,0]) rotate_extrude() translate([7,0]) circle(r=2.2);
 }
 
 if (motif == "jelly") jelly(); else if (motif == "cloud") cloud(); else whale();
