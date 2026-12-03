@@ -9,16 +9,18 @@ B      = 66;     // 縦半径（外）
 wall   = 2.0;
 zcut   = 50;     // 上下を平らに切る高さ（45°以内）
 foot_h = 4;
+zs     = 16;     // 上下の分かれ目の高さ（赤道より上にして金魚を大きく）
 neck_h = 10;  neck_w = 3;  fit = 0.3;  skirt_w = 2.2;
 lugs   = [30, 150, 270];  lug_ang = 14;  lug_h = 3;  run = 35;  gd = 1.4;
-exit_z = 34;   exit_d = 10;   slit_w = 2.2;
+exit_z = 35;   exit_d = 10;   slit_w = 2.2;
 fish_ang = 30;  fish_z = -22;  fish_s = 1.0;
+fish_mode = "lines";   // lines = 線彫り / relief = 浮き彫りを別途合成（金魚と泡を省いた本体を出力）
 gw = 1.2;  gd_eng = 0.8;
 $fn = 128;
 /* ==================== */
 
 Ai = A - wall; Bi = B - wall;
-Rn = A;  Rs = Rn + fit;  Rsk = Rs + skirt_w;
+Rn = rad(A,B,zs);  Rs = Rn + fit;  Rsk = Rs + skirt_w;
 eps = 0.01;
 function rad(a,b,z) = a*sqrt(max(0, 1 - (z/b)*(z/b)));
 module ell(a,b) scale([a,a,b]) sphere(r=1);
@@ -86,47 +88,49 @@ module groove_cut() for (L = lugs) {
 module detents() for (L = lugs) rotate(L + lug_ang/2 + 3) rotate_extrude(angle = 2.5, $fn=192)
     translate([Rn - gd - eps, band_z0 + 0.6]) square([0.55, band_z1 - band_z0 - 1.2]);
 front_bubbles = [[33,-10,2.2],[37,-3,2.8],[34,5.5,3.4],[-50,-2,1.8]];   // [x, z(魚中心から), r]
+back_bubbles = [[-5,-16,2.0],[5,-10,2.4],[-5.5,-3,2.8],[5.5,4,3.1],[-4,10.5,2.3]];   // 背面：分かれ目へ昇る泡
 
 module lower() {
     difference() {
         union() {
-            intersection() { ell(A,B); translate([-100,-100,-zcut]) cube([200,200,zcut]); }
+            intersection() { ell(A,B); translate([-100,-100,-zcut]) cube([200,200,zcut+zs]); }
             translate([0,0,-zcut-foot_h]) cylinder(r=bot_r, h=foot_h+eps);
-            difference() { cylinder(r=Rn, h=neck_h); groove_cut(); }
-            for (z=[-9,-19,-29,-39]) rib(z, -90 + fish_ang, 104);
-            for (b=front_bubbles) bubble(fish_ang, b[0]*fish_s - 0, fish_z + b[1], b[2]);
+            translate([0,0,zs]) difference() { cylinder(r=Rn, h=neck_h); groove_cut(); }
+            for (z=[-38,-28,-18,-8,2,11]) rib(z, -90 + fish_ang, fish_mode == "lines" ? 104 : 108);
+            for (b=back_bubbles) bubble(180, b[0], b[1], b[2]);
+            if (fish_mode == "lines") for (b=front_bubbles) bubble(fish_ang, b[0]*fish_s - 0, fish_z + b[1], b[2]);
         }
-        intersection() { ell(Ai,Bi); translate([-100,-100,-zcut+2]) cube([200,200,zcut+eps]); }
-        translate([0,0,-1]) cylinder(r=Rn - neck_w, h=neck_h+2);
-        engrave(fish_ang, fish_z) fish2d();
+        intersection() { ell(Ai,Bi); translate([-100,-100,-zcut+2]) cube([200,200,zcut+zs+eps]); }
+        translate([0,0,zs-6]) cylinder(r1=Rn - neck_w + 1.5, r2=Rn - neck_w, h=6+eps);
+        translate([0,0,zs-1]) cylinder(r=Rn - neck_w, h=neck_h+2);
+        if (fish_mode == "lines") engrave(fish_ang, fish_z) fish2d();
         engrave(180, -44) waves2d();
         translate([0,0,-zcut-foot_h-eps]) difference() { cylinder(r=80, h=0.6); cylinder(r1=bot_r-0.6, r2=bot_r, h=0.6); }
     }
-    detents();
+    translate([0,0,zs]) detents();
 }
 
 // ================= 上半分 =================
-back_bubbles = [[-6,4,2.0],[6,11,2.4],[-6.5,19,2.8],[6.8,27,3.0]];
+
 module upper() {
     difference() {
         union() {
-            intersection() { ell(A,B); translate([-100,-100,0]) cube([200,200,zcut]); }
-            cylinder(r=Rsk, h=neck_h);
-            rotate_extrude() polygon([[Rs-eps,neck_h-eps],[Rsk,neck_h-eps],[Rsk,neck_h+1.5],[Ai+0.5,neck_h+5],[Ai-1,neck_h+5],[Ai-1,neck_h+3.3]]);
-            for (z=[18,27,36,44]) rib(z, 90, 44);
+            intersection() { ell(A,B); translate([-100,-100,zs]) cube([200,200,zcut-zs]); }
+            translate([0,0,zs]) cylinder(r=Rsk, h=neck_h);
+            translate([0,0,zs]) rotate_extrude() polygon([[Rs-eps,neck_h-eps],[Rsk,neck_h-eps],[Rsk,neck_h+1.5],[rad(A,B,zs+neck_h+5)+0.3,neck_h+5],[rad(Ai,Bi,zs+neck_h+5)-1,neck_h+5],[rad(Ai,Bi,zs+neck_h+5)-1,neck_h+3.3],[Rs-3.3+0.5,neck_h+0.01]]);
+            for (z=[zs+neck_h+5, 41]) rib(z, 90, 46);
             at_exit() translate([0,0,-3]) cylinder(d=exit_d+9, h=3, $fn=48);
-            for (b=back_bubbles) bubble(180, b[0], b[1] + neck_h, b[2]);
         }
-        intersection() { ell(Ai,Bi); translate([-100,-100,neck_h-eps]) cube([200,200,zcut]); }
-        translate([0,0,-eps]) cylinder(r=Rs, h=neck_h+eps);
-        translate([0,0,-eps]) cylinder(r1=Rs+0.6, r2=Rs, h=0.6);
+        intersection() { ell(Ai,Bi); translate([-100,-100,zs+neck_h-eps]) cube([200,200,zcut]); }
+        translate([0,0,zs-eps]) cylinder(r=Rs, h=neck_h+eps);
+        translate([0,0,zs-eps]) cylinder(r1=Rs+0.6, r2=Rs, h=0.6);
         translate([0,0,zcut-12]) cylinder(r=top_r, h=20);
         at_exit() { translate([0,0,-10]) cylinder(d=exit_d, h=20, $fn=48);
                     translate([0,0,-0.6]) cylinder(d=exit_d+6.4, h=5, $fn=48); }
         hull() { at_exit() translate([0,0,-10]) cylinder(d=slit_w, h=20, $fn=16);
-                 translate([0, A, -1]) rotate([-90,0,0]) translate([0,0,-15]) cylinder(d=slit_w, h=30, $fn=16); }
+                 translate([0, Rn, zs-1]) rotate([-90,0,0]) translate([0,0,-15]) cylinder(d=slit_w, h=30, $fn=16); }
     }
-    for (L = lugs) rotate(L - lug_ang/2) rotate_extrude(angle=lug_ang, $fn=192)
+    translate([0,0,zs]) for (L = lugs) rotate(L - lug_ang/2) rotate_extrude(angle=lug_ang, $fn=192)
         translate([Rn - gd + 0.4, neck_h - 7.0]) square([Rs - (Rn - gd + 0.4) + 0.5, lug_h]);
 }
 
@@ -174,7 +178,7 @@ module petals(z0, z1, n, up=true) {   // 本体表面に沿う花びら
 module crown() {
     difference() {
         union() {
-            petals(zcut-10, zcut+eps, 16, false);
+            petals(zcut-6, zcut+eps, 16, false);
             // 上面：放射状のひだ
             translate([0,0,zcut]) cylinder(r1=rad(A,B,zcut)+1.8, r2=boss_r+2.5, h=3);
             for (i=[0:15]) rotate(i*22.5+11.25) translate([0,0,zcut])
@@ -189,7 +193,7 @@ module base() difference() {
     union() {
         cylinder(r=bot_r+2.6, h=foot_h);
         translate([0,0,foot_h]) cylinder(r1=bot_r+2.6, r2=bot_r+1.2, h=1.2);
-        translate([0,0,foot_h+zcut]) petals(-zcut, -zcut+11, 16, true);
+        translate([0,0,foot_h+zcut]) petals(-zcut, -zcut+6, 16, true);
         // 下のふち飾り
         for (i=[0:23]) rotate(i*15) translate([bot_r+2.6,0,foot_h/2]) scale([0.6,1,1]) sphere(r=2.0, $fn=16);
     }
@@ -209,7 +213,7 @@ module all(gap=0) {
 if (part == "lower") lower();
 else if (part == "upper") upper();
 else if (part == "cap") cap();
-else if (part == "crown") translate([0,0,-(zcut-10)]) crown();
+else if (part == "crown") translate([0,0,-(zcut-6)]) crown();
 else if (part == "base") base();
 else if (part == "grommet") grommet();
 else if (part == "a_cap") translate([0,0,cap_z]) cap();
