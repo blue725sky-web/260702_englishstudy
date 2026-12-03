@@ -1,0 +1,14 @@
+ECHO: "ro=40.4501 r_bot=28.4501 r_op=21.1217 z_bot=-55 z_top=59.5 Rn=55.8998 Rc=51.3998 z_cb=2.5 height=150.8 z_tube=62.5"
+Geometries in cache: 13
+Geometry cache size in bytes: 122936
+CGAL Polyhedrons in cache: 5
+CGAL cache size in bytes: 4840176
+Total rendering time: 0:00:02.018
+   Top level object is a 3D object:
+   Simple:        yes
+   Vertices:      681
+   Halfedges:    2452
+   Edges:        1226
+   Halffacets:   1094
+   Facets:        547
+   Volumes:         2

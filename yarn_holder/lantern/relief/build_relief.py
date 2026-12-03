@@ -1,10 +1,11 @@
 # 金魚の浮き彫りを本体（下半分）の曲面に合成する
 import sys, numpy as np, trimesh, manifold3d as mf
 from scipy import ndimage as ndi
-A, B = 57.0, 66.0
+import os
+A, B = float(os.environ.get('RA',57)), float(os.environ.get('RB',66))
 fish_ang = 30.0          # 正面からの角度
-S  = 0.8                 # 図案の縮尺
-YC, ZC, XC = -5.0, -15.2, -20.0
+S  = float(os.environ.get('RS',0.8))                # 図案の縮尺
+YC, ZC, XC = [float(v) for v in os.environ.get('RC','-5,-15.2,-20').split(',')]
 STEP = 0.25              # 図案上の格子間隔(mm)
 
 Hm = np.load('relief/fish_height.npy'); X0,X1,Y0,Y1,RES = np.load('relief/fish_meta.npy')
@@ -40,4 +41,9 @@ out = to_mf(body) + to_mf(relief)
 mesh = out.to_mesh()
 res = trimesh.Trimesh(mesh.vert_properties[:,:3], mesh.tri_verts)
 res.export(sys.argv[2])
+if len(sys.argv) > 3:   # 描画用：盛り上がった所だけの面（すりガラス表現）
+    mk = (Hs[:-1,:-1]>0.04)&(Hs[:-1,1:]>0.04)&(Hs[1:,:-1]>0.04)&(Hs[1:,1:]>0.04)
+    ft = P + N*(Hs[...,None]+0.02)
+    Ff = np.concatenate([np.stack([a,c,b],-1)[mk], np.stack([b,c,d],-1)[mk]])
+    fm = trimesh.Trimesh(ft.reshape(-1,3), Ff); fm.remove_unreferenced_vertices(); fm.export(sys.argv[3])
 print('ok', res.is_watertight, len(res.faces), [round(v,1) for v in res.extents])
