@@ -14,7 +14,7 @@ lugs   = [30, 150, 270];  lug_ang = 14;  lug_h = 3;  run = 35;  gd = 1.4;
 // 糸出口（背面上部）
 exit_z = 36;   exit_d = 10;   slit_w = 2.2;
 // 金魚の彫刻
-fish_ang = 35;  fish_z = -24;  fish_s = 1.0;   // 正面からの角度・高さ・倍率
+fish_ang = 35;  fish_z = -26;  fish_s = 1.2;   // 正面からの角度・高さ・倍率
 gw = 1.2;  gd_eng = 0.8;                         // 溝の幅・深さ
 $fn = 128;
 /* ==================== */
@@ -37,30 +37,25 @@ module stroke(p0, w=gw, closed=false) {
 }
 module ring2d(c, r, w=gw) translate(c) difference() { circle(r=r, $fn=40); circle(r=r-w, $fn=40); }
 
-// ---------- 金魚（一匹・流れる尾びれ） ----------
-module fish2d() scale(fish_s) translate([15,0]) {
-    // 胴
-    stroke([[19,1],[17,6],[11,10],[3,11],[-5,8],[-11,4],[-14,0],[-11,-4],[-4,-8],[4,-10],[12,-8],[17,-4],[19,1]]);
+// ---------- 金魚（まるっこい一匹） ----------
+module fish2d() scale(fish_s) translate([8,0]) {
+    // 胴（たまご形）
+    stroke([[16,0],[14,7],[7,12],[-2,12.5],[-9,9],[-12,3],[-12,-3],[-8,-9],[0,-12],[9,-10.5],[14.5,-5.5],[16,0]]);
+    // 目（塗りつぶし＋キラッとハイライト）
+    difference() { translate([7.5,3]) circle(r=3.3, $fn=40); translate([8.7,4.3]) circle(r=1.1, $fn=20); }
+    // 口（にっこり）
+    stroke([[12.5,-4.2],[14,-5.6],[15.6,-4.8]]);
+    // ほっぺ（///）
+    for (i=[0:2]) translate([2.5 + i*1.8, -5.5]) rotate(60) translate([-1.6,0]) square([3.2, 0.9]);
     // 背びれ
-    stroke([[6,10.5],[2,16],[-4,17],[-8,14],[-7,6.5]]);
-    // 胸びれ・腹びれ
-    stroke([[8,-6],[4,-13],[0,-14],[2,-9]]);
-    stroke([[-3,-8.5],[-6,-14],[-10,-13]]);
-    // えら・目
-    stroke([[11,9],[9,4],[9,-2],[11,-7]]);
-    ring2d([14,3.5], 2.3);
-    // 鱗（控えめに3つ）
-    for (c=[[3,2],[-2,-2],[-4,3.5]]) translate(c) intersection() { ring2d([0,0], 3.2); translate([-4,-4]) square([4,8]); }
-    // 尾びれ（上）
-    stroke([[-13,2],[-19,7],[-27,14],[-36,18],[-45,17],[-50,12],[-46,9],[-40,8],[-33,5],[-24,2],[-15,0]]);
-    // 尾びれ（下）
-    stroke([[-13,-2],[-18,-8],[-25,-16],[-33,-23],[-43,-25],[-49,-21],[-45,-16],[-38,-12],[-30,-6],[-22,-2],[-15,0]]);
-    // 尾の流れ線
-    stroke([[-17,1],[-26,7],[-36,12],[-44,13]]);
-    stroke([[-17,-1],[-26,-8],[-35,-15],[-44,-20]]);
-    stroke([[-18,0],[-27,-1],[-35,-4]]);
+    stroke([[3,12],[0,16.5],[-5,17.5],[-9,14.5],[-8.5,9.8]]);
+    // 胸びれ
+    stroke([[3,-7.5],[0.5,-12.5],[-3.5,-12.5],[-3,-8.5]]);
+    // ふわふわの尾びれ（3つのまる）
+    stroke([[-11,4],[-16,10],[-23,13.5],[-29,11],[-27,5.5],[-31.5,2.5],[-31.5,-3],[-27,-6],[-29,-11.5],[-23,-14.5],[-16,-11],[-11,-4]]);
+    stroke([[-14,0.5],[-22,7.5]]); stroke([[-14,0],[-25,0]]); stroke([[-14,-0.5],[-22,-8.5]]);
 }
-module front_bubbles2d() translate([15,0]) { ring2d([27,12],2.4); ring2d([31,20],3.0); ring2d([28,29],3.6); ring2d([-30,26],2.2); }
+module front_bubbles2d() scale(fish_s) translate([8,0]) { ring2d([21,9],2.0); ring2d([24,15.5],2.6); ring2d([21.5,23],3.2); difference(){ translate([20.6,23.9]) circle(r=0.8,$fn=16);} }
 
 // ---------- 背面：泡の列 ----------
 module back_bubbles2d() {
@@ -103,7 +98,7 @@ module lower() {
             intersection() { ell(A,B); translate([-100,-100,-zcut]) cube([200,200,zcut]); }
             translate([0,0,-zcut-foot_h]) cylinder(r=rad(A,B,-zcut), h=foot_h+eps);
             difference() { cylinder(r=Rn, h=neck_h); groove_cut(); }
-            for (z=[-14,-28,-42]) rib(z, -90 + fish_ang, 112);
+            for (z=[-14,-28,-42]) rib(z, -90 + fish_ang, 96);
         }
         intersection() { ell(Ai,Bi); translate([-100,-100,-zcut+2]) cube([200,200,zcut+eps]); }
         translate([0,0,-1]) cylinder(r=Rn - neck_w, h=neck_h+2);
@@ -197,6 +192,10 @@ else if (part == "upper") upper();
 else if (part == "cap") cap();
 else if (part == "foot") foot();
 else if (part == "grommet") grommet();
+else if (part == "a_fishfill") intersection() { union() { engrave(fish_ang, fish_z) fish2d(); engrave(fish_ang, fish_z) front_bubbles2d(); } ell(A,B); }
+else if (part == "a_cap") translate([0,0,cap_z]) cap();
+else if (part == "a_foot") translate([0,0,-zcut-foot_h]) foot();
+else if (part == "a_grommet") at_exit() translate([0,0,-0.6]) grommet();
 else if (part == "exploded") all(30, false);
 else if (part == "section") difference() { all(0, true); translate([0,-150,-150]) cube(300); }
 else all(0, true);
