@@ -168,7 +168,10 @@ module crown() {
                 translate([c_in0 + c_t - (z_ct - zcut) + 1.2, 0, z_ct - 1.2]) sphere(r=1.1, $fn=12);
             }
             // 天面の玉縁
-            translate([0,0,z_ct]) rotate_extrude() translate([r_op + 2.2, 0]) circle(r=1.2, $fn=16);
+            intersection() {   // 天面の玉縁：頂点を平らにして、逆さに置いたとき面でプレートに付くように
+                translate([0,0,z_ct]) rotate_extrude() translate([r_op + 2.2, 0]) circle(r=1.2, $fn=16);
+                translate([0,0,z_ct - 2]) cylinder(r=60, h=2.6);
+            }
         }
         translate([0,0,z_top - 30]) cylinder(r=r_op + 0.3, h=60);
     }
@@ -197,7 +200,10 @@ module base() {
     rotate_extrude() polygon([[r_bot - 6, z_bot - 2], [r_bot + 0.25 + b_t, z_bot - 2], [r_bot + 0.25 + b_t, z_bot],
                               [ro + 0.25 + b_t, -zcut], [ro + 0.25, -zcut], [r_bot + 0.25, z_bot], [r_bot - 6, z_bot]]);
     petals(-zcut - eps, -zcut + 5, 16, true);
-    for (i = [0:23]) rotate(i*15) translate([r_bot + 0.25 + b_t, 0, z_bot - 1]) scale([0.6,1,1]) sphere(r=1.8, $fn=16);
+    intersection() {   // 下の玉飾り：底面より下に出ないように切りそろえる
+        for (i = [0:23]) rotate(i*15) translate([r_bot + 0.25 + b_t, 0, z_bot - 1]) scale([0.6,1,1]) sphere(r=1.8, $fn=16);
+        translate([0,0,z_bot - 2]) cylinder(r=80, h=10);
+    }
     for (i = [0:15]) rotate(i*22.5 + 11.25) hull() {
         translate([r_bot + 0.25 + b_t - 0.5, 0, z_bot + 0.8]) sphere(r=1.0, $fn=12);
         translate([ro + 0.25 + b_t - 1.4, 0, -zcut - 0.9]) sphere(r=1.0, $fn=12);
@@ -217,7 +223,7 @@ module all(gap=0) {
 if (part == "lower") translate([0,0,-z_bot]) lower();
 else if (part == "upper") translate([0,0,-z_sp]) upper();
 else if (part == "cap") translate([0,0,-z_c0]) cap();
-else if (part == "crown") translate([0,0,z_ct + 1.2]) rotate([180,0,0]) crown();
+else if (part == "crown") translate([0,0,z_ct + 0.6]) rotate([180,0,0]) crown();
 else if (part == "base") translate([0,0,-(z_bot-2)]) base();
 else if (part == "grommet") translate([0,0,g_top]) rotate([180,0,0]) grommet();   // 平らにした玉縁の頂点を下に
 else if (part == "a_lower") lower();
