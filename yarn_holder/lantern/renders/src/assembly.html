@@ -1,0 +1,132 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#fbf8f2}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const step = +q.get('step') || 1;
+const W = +q.get('w') || 800, H = +q.get('h') || 800;
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1); renderer.localClippingEnabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+const root = new THREE.Group(); root.rotation.x = -Math.PI/2; scene.add(root);
+
+const clip = step === 2 ? [new THREE.Plane(new THREE.Vector3(0,0,-1), 0)] : [];
+const blue = new THREE.MeshPhysicalMaterial({color:'#9fd6ff', transmission:0.86, roughness:0.3, thickness:3, ior:1.48,
+  attenuationColor:'#2f8fe0', attenuationDistance:30, clearcoat:0.4, clearcoatRoughness:0.2, specularIntensity:1, side:THREE.DoubleSide});
+const blueClip = blue.clone(); blueClip.clippingPlanes = clip;
+const gold = new THREE.MeshPhysicalMaterial({color:'#e6b94f', metalness:1, roughness:0.24, clearcoat:0.6, clearcoatRoughness:0.15});
+const goldHi = gold.clone(); goldHi.emissive = new THREE.Color('#ff9a20'); goldHi.emissiveIntensity = 0.25;
+const frost = new THREE.MeshStandardMaterial({color:'#f4f8ff', roughness:0.85, vertexColors:true, transparent:true, opacity:0.95, side:THREE.DoubleSide, depthWrite:false});
+const frostClip = frost.clone(); frostClip.clippingPlanes = clip;
+const loader = new STLLoader();
+function load(name, mat, parent) { return new Promise(r => loader.load('stl/'+name+'.stl', g => { g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; parent.add(m); r(m); }, undefined, () => r(null))); }
+function loadG(name, mat, parent){ return new Promise(r => new GLTFLoader().load('stl/'+name+'.glb', g => { g.scene.traverse(o => { if (o.isMesh) { o.material = mat; o.geometry.computeVertexNormals(); } }); parent.add(g.scene); r(); }, undefined, e => { console.error(e); r(); })); }
+
+// グループ（OpenSCAD 座標）
+const G = n => { const g = new THREE.Group(); root.add(g); return g; };
+const gLower = G(), gBase = G(), gUpper = G(), gCap = G(), gCrown = G(), gGrom = G();
+const up = step === 2 ? blueClip : blue, upF = step === 2 ? frostClip : frost;
+const hi = m => m;  // 強調なし
+const jobs = [];
+const want = {1:['lower','base'], 2:['upper','cap'], 3:['upper','cap','crown'], 4:['upper','cap','crown','grommet'], 5:['lower','base','upper','cap','crown','grommet','ball'], 6:['lower','base','upper','cap','crown','grommet','ball'], 7:['upper','grommet']}[step];
+const has = k => want.includes(k);
+if (has('lower')) { jobs.push(load('a_lower', blue, gLower), loadG('frost_lower', frost, gLower)); }
+if (has('base')) jobs.push(load('a_base', step===1?goldHi:gold, gBase));
+if (has('upper')) { jobs.push(load('a_upper', up, gUpper), loadG('frost_upper', upF, gUpper)); }
+if (has('cap')) jobs.push(load('a_cap', step===2?goldHi:gold, gCap));
+if (has('crown')) jobs.push(load('a_crown', step===3?goldHi:gold, gCrown));
+if (has('grommet')) jobs.push(load('a_grommet', step===4?goldHi:gold, gGrom));
+
+// 毛糸玉
+const yarnCol = '#f3b9c9';
+function yarnTex(col) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = col; g.fillRect(0,0,1024,512);
+  let s = 7; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+  for (let i=0;i<2600;i++) { const x=rnd()*1024, y=rnd()*512, a=(rnd()<0.5?1:-1)*(0.5+rnd()*0.4), L=40+rnd()*90;
+    g.strokeStyle = `rgba(${rnd()<0.5?'255,255,255':'120,70,90'},${0.10+rnd()*0.18})`; g.lineWidth = 2+rnd()*2.5;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*L, y+Math.sin(a)*L); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const A=58,B=60, ez=31, er=A*Math.sqrt(1-(ez/B)**2), ent=Math.atan2(ez/(B*B), er/(A*A));
+const nrm = new THREE.Vector3(0, Math.cos(ent), Math.sin(ent));
+const ex = new THREE.Vector3(0, er, ez);
+const yarnMat = new THREE.MeshStandardMaterial({color:yarnCol, roughness:0.9});
+if (has('ball')) {
+  const yt = yarnTex(yarnCol);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(42, 96, 64), new THREE.MeshStandardMaterial({map:yt, bumpMap:yt, bumpScale:2.5, roughness:0.95}));
+  ball.rotation.x = Math.PI/2; ball.scale.set(1,1.1,1); ball.position.set(0,0,-12); ball.castShadow = true; gLower.add(ball);
+}
+
+await Promise.all(jobs);
+
+// 矢印（OpenSCAD 座標）
+const arrowM = new THREE.MeshStandardMaterial({color:'#d8443a', roughness:0.5, emissive:'#a02018', emissiveIntensity:0.35});
+function arrow(from, to, r=2.2) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), d = b.clone().sub(a), L = d.length(); d.normalize();
+  const g = new THREE.Group();
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L-12, 24), arrowM); sh.position.y = (L-12)/2;
+  const hd = new THREE.Mesh(new THREE.ConeGeometry(r*2.8, 14, 32), arrowM); hd.position.y = L-7;
+  g.add(sh, hd); g.position.copy(a); g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d); root.add(g); }
+function arc(cx, cy, z, R, a0, a1, r=2.2) {   // a0→a1（度）向きに矢じり
+  const pts = []; const N = 40;
+  for (let i=0;i<=N;i++){ const a = (a0 + (a1-a0)*i/N)*Math.PI/180; pts.push(new THREE.Vector3(cx+R*Math.cos(a), cy+R*Math.sin(a), z)); }
+  root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, r, 12), arrowM));
+  const p = pts[N], pr = pts[N-2], d = p.clone().sub(pr).normalize();
+  const hd = new THREE.Mesh(new THREE.ConeGeometry(r*2.8, 14, 32), arrowM);
+  hd.position.copy(p.clone().addScaledVector(d, 5)); hd.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d); root.add(hd); }
+
+// 配置とカメラ（カメラは three 座標：OpenSCAD (x,y,z) → (x, z, -y)）
+let cam = [150,60,440], tgt = [0,8,0], fov = 26, floorY = -57, showFloor = true;
+if (step === 1) { gBase.position.z = -45; arrow([0,-75,-125],[0,-75,-70]); floorY = -102; cam = [200,0,400]; tgt = [0,-42,0]; }
+if (step === 2) { gCap.position.z = -40; arrow([0,0,-30],[0,0,8]); cam = [200,80,250]; tgt = [0,22,0]; floorY = -20; showFloor = false; }
+if (step === 3) { gCrown.position.z = 40; arrow([0,0,125],[0,0,92]); cam = [230,170,440]; tgt = [0,50,0]; showFloor = false; }
+if (step === 4) { const off = nrm.clone().multiplyScalar(28); gGrom.position.copy(off);
+  const p0 = ex.clone().addScaledVector(nrm, 62), p1 = ex.clone().addScaledVector(nrm, 36);
+  arrow(p0.toArray(), p1.toArray(), 1.6);
+  cam = [150, 95, -230]; tgt = [0, 40, -45]; fov = 36; showFloor = false; }
+if (step === 5) { for (const g of [gUpper, gCap, gCrown, gGrom]) { g.position.z = 45; g.rotation.z = 35*Math.PI/180; }
+  arc(0,0,-2+45, 72, 200, 160+0, 2.4); // 下ろす前の向きを示す（あとで別の矢印）
+  arrow([75,-20,90],[75,-20,50]);
+  cam = [200,230,470]; tgt = [0,15,0]; }
+if (step === 7) { const rot = (+q.get('rot')||0)*Math.PI/180;
+  gGrom.position.copy(ex); gGrom.children[0].position.copy(ex.clone().negate()); gGrom.setRotationFromAxisAngle(nrm, rot);
+  const c = ex.clone().addScaledVector(nrm, 95); cam = [c.x, c.z, -c.y]; tgt = [ex.x, ex.z, -ex.y]; fov = 22; showFloor = false; }
+if (step === 6) { cam = [190,50,430]; tgt = [0,8,0]; }
+if (step === 5) { root.children.filter(o => o.isMesh && o.geometry.type==='TubeGeometry').forEach(o => root.remove(o)); root.children.filter(o=>o.isMesh&&o.geometry.type==='ConeGeometry').forEach(o=>root.remove(o));
+  // 時計回り（上から見て）＝ OpenSCAD で角度減少
+  arc(0,0,45+22, 74, -40, -125, 2.6); }
+// 糸（完成図・手順5）
+if (step >= 5) {
+  const pts = [new THREE.Vector3(0,20,30), new THREE.Vector3(0,er-8,ez-4), ex.clone().addScaledVector(nrm,-1.5), ex.clone().addScaledVector(nrm,8)];
+  [[-40,105,60],[-110,90,40],[-200,60,-10]].forEach(p => pts.push(ex.clone().add(new THREE.Vector3(...p))));
+  const ys = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 1.6, 10), yarnMat);
+  if (step === 6) root.add(ys);
+}
+if (step === 6) { const silver = new THREE.MeshPhysicalMaterial({color:'#d9dde2', metalness:1, roughness:0.2});
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(7, 1.4, 16, 48), silver); ring.position.set(0, 88, 0); ring.rotation.y = Math.PI/2; scene.add(ring);
+  const c2 = new THREE.Mesh(new THREE.TorusGeometry(12, 2.0, 16, 64), silver); c2.scale.set(0.75,1.75,1); c2.position.set(0, 112, 0); scene.add(c2);
+  showFloor = false; tgt = [0,25,0]; cam = [200,70,470]; }
+if (showFloor) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000), new THREE.ShadowMaterial({opacity:0.16}));
+  fl.rotation.x = -Math.PI/2; fl.position.y = floorY; fl.receiveShadow = true; scene.add(fl); }
+const sun = new THREE.DirectionalLight('#fff6e8', 2.2); sun.position.set(-200, 400, 250); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera, {left:-250,right:250,top:250,bottom:-250,near:10,far:1500}); sun.shadow.radius = 6;
+scene.add(sun);
+const rim = new THREE.DirectionalLight('#cfe8ff', 1.4); rim.position.set(250, 150, -300); scene.add(rim);
+const back = new THREE.DirectionalLight('#ffffff', 1.2); back.position.set(100, 200, -400); scene.add(back);
+scene.add(new THREE.HemisphereLight('#ffffff', '#e8dcc8', 0.6));
+const camera = new THREE.PerspectiveCamera(fov, W/H, 1, 5000);
+camera.position.set(...cam); camera.lookAt(new THREE.Vector3(...tgt));
+renderer.render(scene, camera);
+window.done = true;
+</script></body></html>
