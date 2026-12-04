@@ -165,7 +165,7 @@ module crown() {
             // 放射状のひだ
             for (i = [0:15]) rotate(i*22.5 + 11.25) hull() {
                 translate([c_in0 + c_t - 0.6, 0, zcut + 0.8]) sphere(r=1.1, $fn=12);
-                translate([c_in0 + c_t - (z_ct - zcut) + 1.2, 0, z_ct - 1.2]) sphere(r=1.1, $fn=12);
+                translate([c_in0 + c_t - (z_ct - zcut) + 0.4, 0, z_ct + 0.6]) sphere(r=1.1, $fn=12);   // 天面までのばす（逆さ印刷でプレートから立ち上がる）
             }
             // 天面の玉縁
             intersection() {   // 天面の玉縁：頂点を平らにして、逆さに置いたとき面でプレートに付くように
@@ -174,6 +174,7 @@ module crown() {
             }
         }
         translate([0,0,z_top - 30]) cylinder(r=r_op + 0.3, h=60);
+        translate([0,0,z_ct + 0.6]) cylinder(r=80, h=20);     // 天面を平らにそろえる
     }
 }
 
