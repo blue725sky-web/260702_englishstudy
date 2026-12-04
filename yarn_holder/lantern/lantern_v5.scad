@@ -206,8 +206,9 @@ module base() {
         translate([0,0,z_bot - 2]) cylinder(r=80, h=10);
     }
     for (i = [0:15]) rotate(i*22.5 + 11.25) hull() {
-        translate([r_bot + 0.25 + b_t - 0.5, 0, z_bot + 0.8]) sphere(r=1.0, $fn=12);
-        translate([ro + 0.25 + b_t - 1.4, 0, -zcut - 0.9]) sphere(r=1.0, $fn=12);
+        // 下端は足の上で表面に埋め込み、上へ行くほど少しずつ浮き出す（空中から始まる所を作らない）
+        translate([r_bot + 0.25 + b_t - 1.0, 0, z_bot]) sphere(r=1.0, $fn=12);
+        translate([ro + 0.25 + b_t - 0.9 - 0.6, 0, -zcut - 0.9]) sphere(r=1.0, $fn=12);
     }
 }
 
