@@ -115,19 +115,30 @@ module upper() {
 }
 
 // ================= 糸出口ハトメ（金） =================
-module grommet() difference() {      // 泡の縁のような丸い玉縁
+// 回して閉じるハトメ（v1.4.1）
+//  切れ目を下（スリット側）に向けて糸を入れ、半回転させて切れ目を上に向けると、糸がスリットに落ちない。
+//  切れ目の反対側の小さな溝が、指先で回すつまみと向きの目印になる（溝が下＝閉じている）。
+g_top = 2.4;                         // 玉縁の頂点を少し平らにして、ここを下にして印刷する
+module grommet() difference() {
     union() {
         intersection() {
-            translate([0,0,0.9]) rotate_extrude($fn=64) translate([exit_d/2 + 0.2, 0]) circle(r=1.9, $fn=32);
-            cylinder(r=20, h=10);
+            translate([0,0,0.9]) rotate_extrude($fn=96) translate([exit_d/2 + 0.2, 0]) circle(r=1.9, $fn=40);
+            cylinder(r=20, h=g_top);
         }
-        cylinder(d=exit_d + 1.5, h=1.4, $fn=64);
-        translate([0,0,-4]) cylinder(d=exit_d-0.15, h=4+eps, $fn=64);
+        cylinder(d=exit_d + 1.5, h=1.4, $fn=96);
+        translate([0,0,-4]) cylinder(d=exit_d - 0.1, h=4+eps, $fn=96);
+        // 筒の外側に細い突起3本：穴にきゅっとはまり、引っぱっても勝手に回らない
+        for (a = [60, 180, 300]) rotate(a) translate([exit_d/2 - 0.1, 0, -3.6]) hull() {
+            translate([0,0,0]) cylinder(r=0.35, h=0.01, $fn=12);
+            translate([0,0,0.8]) cylinder(r=0.35, h=2.8, $fn=12);
+            translate([-0.35,0,0]) cylinder(r=0.35, h=3.6, $fn=12);
+        }
     }
     translate([0,0,-5]) cylinder(d=exit_d-3, h=10, $fn=64);
-    translate([0,0,0.9]) cylinder(d1=exit_d-3, d2=exit_d+0.6, h=2, $fn=64);
+    translate([0,0,0.9]) cylinder(d1=exit_d-3, d2=exit_d+0.4, h=g_top-0.9+eps, $fn=64);
     translate([0,0,-4.01]) cylinder(d1=exit_d-1.6, d2=exit_d-3, h=1.4, $fn=64);
-    translate([-slit_w/2, 0, -6]) cube([slit_w, 20, 12]);
+    translate([-slit_w/2, 0, -6]) cube([slit_w, 20, 12]);                // 糸を入れる切れ目
+    translate([0, -(exit_d/2 + 1.7), 0.5]) cylinder(r=1.0, h=5, $fn=24);  // 指先の溝（向きの目印）
 }
 
 // ================= 金の花びら（本体表面に沿う） =================
@@ -208,7 +219,7 @@ else if (part == "upper") translate([0,0,-z_sp]) upper();
 else if (part == "cap") translate([0,0,-z_c0]) cap();
 else if (part == "crown") translate([0,0,z_ct + 1.2]) rotate([180,0,0]) crown();
 else if (part == "base") translate([0,0,-(z_bot-2)]) base();
-else if (part == "grommet") grommet();
+else if (part == "grommet") translate([0,0,g_top]) rotate([180,0,0]) grommet();   // 平らにした玉縁の頂点を下に
 else if (part == "a_lower") lower();
 else if (part == "a_upper") upper();
 else if (part == "a_cap") cap();
